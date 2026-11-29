@@ -1,168 +1,209 @@
-:root {
-  --bg: #f6f5f2;
-  --card: #ffffff;
-  --ink: #161616;
-  --muted: #8a8a8a;
-  --line: #e7e5e0;
-  --soft: #fafaf8;
+const KEY = 'myCloset.v1';
+const state = JSON.parse(localStorage.getItem(KEY) || 'null') || { items: [], outfits: [] };
+
+const $ = id => document.getElementById(id);
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[c]));
+
+const CATS = ['상의', '하의', '아우터', '신발'];
+const COLORS = ['검정', '흰색', '회색', '베이지', '브라운', '네이비', '파랑', '초록', '빨강', '분홍', '노랑', '기타'];
+const SEASONS = ['봄', '여름', '가을', '겨울', '사계절'];
+
+// 코디 슬롯: 셀렉트 id와 연결된 분류
+const SLOT_IDS = {
+  top: ['sTop', '상의'],
+  bottom: ['sBottom', '하의'],
+  outer: ['sOuter', '아우터'],
+  shoes: ['sShoes', '신발']
+};
+
+let photoData = '';
+let catFilter = '전체';
+
+function fillSelect(el, list, placeholder) {
+  el.innerHTML = `<option value="">${placeholder}</option>` +
+    list.map(v => `<option>${v}</option>`).join('');
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
-
-body {
-  background: var(--bg);
-  color: var(--ink);
-  font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif;
-  line-height: 1.5;
+/* 사진 압축: 용량을 줄여 localStorage에 많이 담을 수 있게 함 */
+function compress(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const max = 400;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
-a { color: inherit; text-decoration: none; }
-
-/* 상단 바 */
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 5vw;
-  background: rgba(246, 245, 242, 0.9);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--line);
-}
-.topbar h1 { font-size: 18px; letter-spacing: 2px; }
-.topbar h1 span { font-weight: 400; }
-nav { display: flex; gap: 16px; font-size: 14px; color: var(--muted); }
-nav a:hover { color: var(--ink); }
-
-/* 레이아웃 */
-main {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 28px 5vw;
-  display: grid;
-  gap: 20px;
+/* ---------- 옷장 ---------- */
+function renderChips() {
+  $('catChips').innerHTML = ['전체', ...CATS].map(c =>
+    `<button type="button" class="chip ${c === catFilter ? 'on' : ''}" data-cat="${c}">${c}</button>`
+  ).join('');
 }
 
-.card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 22px;
+function renderCloset() {
+  const color = $('filterColor').value;
+  const season = $('filterSeason').value;
+  const list = state.items.filter(i =>
+    (catFilter === '전체' || i.category === catFilter) &&
+    (!color || i.color === color) &&
+    (!season || i.season === season)
+  );
+  $('count').textContent = `${state.items.length}벌`;
+  $('closetGrid').innerHTML = list.map(i => `
+    <div class="item">
+      <img src="${i.img}" alt="${esc(i.name)}">
+      <div class="meta">
+        <strong>${esc(i.name)}</strong>
+        <span>${i.category} · ${i.color} · ${i.season}</span>
+      </div>
+      <button type="button" class="del" data-act="delItem" data-id="${i.id}">삭제</button>
+    </div>`).join('') || '<p class="empty">조건에 맞는 옷이 없어요</p>';
 }
-.card h2 {
-  font-size: 17px;
-  margin-bottom: 16px;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
+
+/* ---------- 코디 ---------- */
+function fillSlots() {
+  for (const [elId, cat] of Object.values(SLOT_IDS)) {
+    const sel = $(elId);
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">선택 안 함</option>' +
+      state.items.filter(i => i.category === cat)
+        .map(i => `<option value="${i.id}">${esc(i.name)}</option>`).join('');
+    sel.value = prev;
+  }
+  renderPreview();
 }
-.card h2 small { font-size: 13px; color: var(--muted); font-weight: 400; }
-.card h3 { font-size: 14px; margin: 20px 0 10px; color: var(--muted); }
 
-/* 입력 */
-input, select {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  font-size: 14px;
-  background: #fff;
-  color: var(--ink);
-  font-family: inherit;
+function renderPreview() {
+  $('outfitPreview').innerHTML = Object.values(SLOT_IDS).map(([elId, cat]) => {
+    const item = state.items.find(i => i.id === $(elId).value);
+    return `<div class="slot">${item ? `<img src="${item.img}" alt="">` : cat}</div>`;
+  }).join('');
 }
-input:focus, select:focus { outline: none; border-color: var(--ink); }
 
-.form { display: grid; gap: 12px; }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-.row { display: flex; gap: 8px; }
-.row input { flex: 1; }
-
-/* 버튼 */
-.btn, .chip, .del {
-  border-radius: 999px;
-  cursor: pointer;
-  font-size: 13px;
-  font-family: inherit;
-  transition: 0.2s;
+function renderOutfits() {
+  $('outfitList').innerHTML = state.outfits.map(o => {
+    const imgs = Object.keys(SLOT_IDS)
+      .map(k => state.items.find(i => i.id === o[k]))
+      .filter(Boolean);
+    return `
+    <div class="outfit">
+      <div class="thumbs">
+        ${imgs.map(i => `<img src="${i.img}" alt="">`).join('') || '<span class="empty">비어 있음</span>'}
+      </div>
+      <div class="meta">
+        <strong>${esc(o.name)}</strong>
+        <button type="button" class="del" data-act="delOutfit" data-id="${o.id}">삭제</button>
+      </div>
+    </div>`;
+  }).join('') || '<p class="empty">저장된 코디가 없어요</p>';
 }
-.btn { background: var(--ink); color: #fff; border: none; padding: 11px 18px; }
-.btn:hover { opacity: 0.85; }
-.chip { background: #f1f0ec; border: none; padding: 7px 14px; color: var(--muted); }
-.chip.on { background: var(--ink); color: #fff; }
-.del { background: none; border: 1px solid var(--line); color: var(--muted); padding: 4px 10px; }
-.del:hover { border-color: #c33; color: #c33; }
 
-/* 사진 업로드 */
-.photo-drop {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 160px;
-  border: 1.5px dashed #cfcdc7;
-  border-radius: 14px;
-  cursor: pointer;
-  overflow: hidden;
-  background: var(--soft);
-  color: var(--muted);
-  font-size: 14px;
+function renderAll() {
+  renderCloset();
+  fillSlots();
+  renderOutfits();
 }
-.photo-drop img { max-height: 220px; object-fit: contain; }
 
-/* 옷장 */
-.filters { display: grid; gap: 10px; margin-bottom: 16px; }
-.chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.items { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
-.item {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-.item img { width: 100%; aspect-ratio: 3 / 4; object-fit: contain; background: var(--soft); }
-.meta { display: flex; flex-direction: column; gap: 2px; padding: 10px; font-size: 13px; }
-.meta span { color: var(--muted); font-size: 12px; }
-.item .del { margin: 0 10px 10px; align-self: flex-start; }
+/* ---------- 이벤트 ---------- */
+$('photo').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  photoData = await compress(file);
+  $('preview').src = photoData;
+  $('preview').hidden = false;
+  $('photoLabel').hidden = true;
+});
 
-/* 코디 */
-.slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.slots label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
-.preview { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0; }
-.slot {
-  aspect-ratio: 3 / 4;
-  border: 1px dashed #cfcdc7;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background: var(--soft);
-  color: var(--muted);
-  font-size: 13px;
-}
-.slot img { width: 100%; height: 100%; object-fit: contain; }
+$('itemForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!photoData) return alert('사진을 선택해 주세요.');
+  state.items.push({
+    id: uid(),
+    name: $('name').value.trim(),
+    category: $('category').value,
+    color: $('color').value,
+    season: $('season').value,
+    img: photoData
+  });
+  photoData = '';
+  e.target.reset();
+  $('preview').hidden = true;
+  $('photoLabel').hidden = false;
+  save();
+  renderAll();
+});
 
-.outfits { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-.outfit { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 10px; }
-.thumbs { display: flex; gap: 6px; }
-.thumbs img {
-  width: 25%;
-  aspect-ratio: 3 / 4;
-  object-fit: contain;
-  background: var(--soft);
-  border-radius: 8px;
-}
-.outfit .meta { padding: 0; flex-direction: row; justify-content: space-between; align-items: center; }
+$('outfitForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const picks = {};
+  for (const [key, [elId]] of Object.entries(SLOT_IDS)) picks[key] = $(elId).value;
+  if (!Object.values(picks).some(Boolean)) return alert('옷을 하나 이상 골라 주세요.');
+  state.outfits.push({ id: uid(), name: $('outfitName').value.trim(), ...picks });
+  $('outfitName').value = '';
+  Object.values(SLOT_IDS).forEach(([elId]) => { $(elId).value = ''; });
+  save();
+  renderAll();
+});
 
-.empty { color: var(--muted); font-size: 13px; padding: 12px 0; grid-column: 1 / -1; }
+Object.values(SLOT_IDS).forEach(([elId]) => $(elId).addEventListener('change', renderPreview));
+$('filterColor').addEventListener('change', renderCloset);
+$('filterSeason').addEventListener('change', renderCloset);
 
-footer { text-align: center; color: var(--muted); font-size: 12px; padding: 20px; }
+document.addEventListener('click', e => {
+  const chip = e.target.closest('[data-cat]');
+  if (chip) {
+    catFilter = chip.dataset.cat;
+    renderChips();
+    renderCloset();
+    return;
+  }
 
-/* 모바일 */
-@media (max-width: 600px) {
-  nav { display: none; }
-  .grid3, .slots, .preview { grid-template-columns: 1fr 1fr; }
-}
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const { act, id } = el.dataset;
+
+  if (act === 'delItem') {
+    state.items = state.items.filter(i => i.id !== id);
+    // 삭제한 옷이 들어 있던 코디 슬롯은 비움
+    state.outfits.forEach(o => {
+      for (const k of Object.keys(SLOT_IDS)) if (o[k] === id) o[k] = '';
+    });
+  } else if (act === 'delOutfit') {
+    state.outfits = state.outfits.filter(o => o.id !== id);
+  } else {
+    return;
+  }
+
+  save();
+  renderAll();
+});
+
+/* ---------- 초기화 ---------- */
+fillSelect($('category'), CATS, '분류');
+fillSelect($('color'), COLORS, '색상');
+fillSelect($('season'), SEASONS, '계절');
+fillSelect($('filterColor'), COLORS, '전체 색상');
+fillSelect($('filterSeason'), SEASONS, '전체 계절');
+renderChips();
+renderAll();
