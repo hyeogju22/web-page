@@ -1,124 +1,71 @@
-
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NEXUS | Digital Experience</title>
-
-    <!-- CSS 연결 -->
-    <link rel="stylesheet" href="style.css">
-
-    <!-- JavaScript 연결 -->
-    <script src="script.js" defer></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MY CLOSET</title>
+  <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
+  <header class="topbar">
+    <h1>MY <span>CLOSET</span></h1>
+    <nav>
+      <a href="#add">등록</a>
+      <a href="#closet">옷장</a>
+      <a href="#outfit">코디</a>
+    </nav>
+  </header>
 
-    <header>
-        <div class="logo">NE<span>X</span>US.</div>
+  <main>
+    <section id="add" class="card">
+      <h2>옷 등록</h2>
+      <form id="itemForm" class="form">
+        <label class="photo-drop">
+          <input type="file" id="photo" accept="image/*" hidden>
+          <span id="photoLabel">📷 사진 선택</span>
+          <img id="preview" alt="" hidden>
+        </label>
+        <input id="name" placeholder="옷 이름 (예: 베이지 트렌치코트)" required>
+        <div class="grid3">
+          <select id="category" required></select>
+          <select id="color" required></select>
+          <select id="season" required></select>
+        </div>
+        <button type="submit" class="btn">옷장에 추가</button>
+      </form>
+    </section>
 
-        <nav>
-            <a href="#home">Home</a>
-            <a href="#about">About</a>
-            <a href="#services">Services</a>
-        </nav>
+    <section id="closet" class="card">
+      <h2>내 옷장 <small id="count"></small></h2>
+      <div class="filters">
+        <div id="catChips" class="chips"></div>
+        <div class="grid2">
+          <select id="filterColor"></select>
+          <select id="filterSeason"></select>
+        </div>
+      </div>
+      <div id="closetGrid" class="items"></div>
+    </section>
 
-        <button class="menu-btn" data-contact>
-            Get Started ↗
-        </button>
-    </header>
+    <section id="outfit" class="card">
+      <h2>코디 만들기</h2>
+      <div class="slots">
+        <label>상의<select id="sTop"></select></label>
+        <label>하의<select id="sBottom"></select></label>
+        <label>아우터<select id="sOuter"></select></label>
+        <label>신발<select id="sShoes"></select></label>
+      </div>
+      <div id="outfitPreview" class="preview"></div>
+      <form id="outfitForm" class="row">
+        <input id="outfitName" placeholder="코디 이름 (예: 주말 나들이)" required>
+        <button type="submit" class="btn">코디 저장</button>
+      </form>
+      <h3>저장된 코디</h3>
+      <div id="outfitList" class="outfits"></div>
+    </section>
+  </main>
 
-    <main>
-        <!-- 메인 화면 -->
-        <section class="hero" id="home">
-            <div class="glow"></div>
-
-            <div class="hero-content reveal">
-                <div class="tag">
-                    ✦ NEXT GENERATION DIGITAL EXPERIENCE
-                </div>
-
-                <h1>
-                    Think Beyond.<br>
-                    Create <span class="gradient">The Future.</span>
-                </h1>
-
-                <p>
-                    기술과 창의성이 만나는 새로운 디지털 세상.<br>
-                    우리는 단순한 기술을 넘어 더 나은 미래를 만들어 갑니다.
-                </p>
-
-                <div class="hero-buttons">
-                    <a href="#services" class="primary">Explore More ↗</a>
-                    <a href="#about" class="secondary">Discover Us</a>
-                </div>
-            </div>
-        </section>
-
-        <!-- 소개 영역 -->
-        <section id="about">
-            <h2 class="section-title reveal">
-                Redefining Digital.
-            </h2>
-
-            <p class="section-desc reveal">
-                기술의 한계를 넘어 새로운 가능성을 발견합니다.
-            </p>
-
-            <div class="cards">
-                <div class="card reveal">
-                    <div class="icon">◈</div>
-                    <h3>Innovation</h3>
-                    <p>
-                        새로운 아이디어와 기술을 결합해
-                        기존에 없던 가치를 만들어 냅니다.
-                    </p>
-                </div>
-
-                <div class="card reveal">
-                    <div class="icon">⌘</div>
-                    <h3>Technology</h3>
-                    <p>
-                        최신 디지털 기술을 활용해
-                        더 빠르고 효율적인 환경을 구축합니다.
-                    </p>
-                </div>
-
-                <div class="card reveal">
-                    <div class="icon">✧</div>
-                    <h3>Creativity</h3>
-                    <p>
-                        창의적인 사고를 바탕으로
-                        사용자에게 특별한 경험을 제공합니다.
-                    </p>
-                </div>
-            </div>
-        </section>
-
-        <!-- 마지막 배너 -->
-        <section id="services">
-            <div class="banner reveal">
-                <h2>
-                    Ready for the
-                    <span class="gradient">Next Level?</span>
-                </h2>
-
-                <p>
-                    새로운 가능성은 지금 이 순간부터 시작됩니다.
-                </p>
-
-                <button class="menu-btn" data-contact>
-                    Let's Get Started ↗
-                </button>
-            </div>
-        </section>
-    </main>
-
-    <footer>
-        <div class="logo">NE<span>X</span>US.</div>
-        <p>© 2026 NEXUS. All Rights Reserved.</p>
-    </footer>
-
+  <footer>데이터는 이 브라우저에 저장됩니다</footer>
+  <script src="script.js"></script>
 </body>
 </html>
